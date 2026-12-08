@@ -120,7 +120,23 @@ function groups(kind){
   return out;
 }
 function theoryList(){
-  view.innerHTML='<h2>Теория</h2><p class="muted">Вся теория в одном месте: коротко, с картинками и примерами. В конце каждой темы — «Запомни» и домашка, чтобы сразу потренироваться.</p>'+groups('th');
+  view.innerHTML='<h2>Теория</h2><p class="muted">Вся теория в одном месте: коротко, с картинками и примерами. В конце каждой темы — «Запомни» и домашка, чтобы сразу потренироваться.</p>'+groups('th')+
+  '<h3>Ботаника</h3><div class="hwl">'+Object.keys(BOT).map(k=>'<a class="hwc" href="#bt-'+k+'"><div class="r"><span><i class="sw" style="background:var(--e)"></i>Ботаника</span><span class="sc">'+BOT[k].s+'</span></div><div class="t">'+BOT[k].t+'</div><div class="r"><span>теория и схемы</span><span></span></div></a>').join('')+'</div>';
+}
+const thBlocks=t=>t.map(b=>b.r?'<div class="rem"><h3>Запомни</h3><ul>'+b.r.map(x=>'<li>'+x+'</li>').join('')+'</ul></div>':'<section><h3>'+b.h+'</h3>'+(b.f?'<figure>'+b.f+(b.c?'<figcaption>'+b.c+'</figcaption>':'')+'</figure>':'')+b.p.map(x=>/^<div/.test(x)?x:'<p>'+x+'</p>').join('')+(b.ex?'<div class="ex"><b>Пример.</b> '+b.ex+'</div>':'')+'</section>').join('');
+const botMax=k=>BOT[k].q.reduce((s,q)=>s+(q.w||1),0);
+function botBlock(){
+  const c=Object.keys(BOT).map(k=>{const ck=(S.chk||{})['bot-'+k]||{},n=Object.keys(ck).length,g=Object.values(ck).reduce((s,x)=>s+(x.g||0),0),N=BOT[k].q.length;
+    return '<a class="hwc" href="#bot-'+k+'"><div class="r"><span><i class="sw" style="background:var(--e)"></i>Ботаника</span><span class="sc">'+N+' '+plural(N,'задание','задания','заданий')+'</span></div><div class="t">'+BOT[k].t+'</div><div class="r"><span>'+(n?'проверено '+n+' из '+N:BOT[k].s)+'</span><span>'+(n?g+' / '+botMax(k)+' б.':'')+'</span></div></a>'}).join('');
+  return '<h3>Ботаника — тренажёры</h3><p class="muted">Пять тем по плану, сверху вниз. В каждой — теория со схемами и задания с Неофэмили. Проходишь сама, по теме в неделю.</p><div class="hwl">'+c+'</div>';
+}
+function bot(k){
+  const B=BOT[k];if(!B){location.hash='hw';return}
+  hwRun({id:'bot-'+k,h:B,m:botMax(k),nm:'Ботаника',title:B.t,when:B.s+'. Сначала прочитай <a href="#bt-'+k+'">теорию</a>, потом решай.',th:'#bt-'+k});
+}
+function botTh(k){
+  const B=BOT[k],t=BOTH[k];if(!B||!t){location.hash='theory';return}
+  view.innerHTML='<div class="th"><div class="btns" style="margin-bottom:10px"><a class="btn ghost" href="#theory">← Вся теория</a></div><div class="muted">Ботаника · '+B.s+'</div><h2 style="margin-top:6px">'+B.t+'</h2>'+thBlocks(t)+'<div class="btns" style="margin-top:20px"><a class="btn" href="#bot-'+k+'">Теперь задания</a></div></div>';
 }
 function zooBlock(){
   const c=ZOO.map(z=>{let o={};try{o=JSON.parse(localStorage.getItem(z[2])||'{}')||{}}catch(e){}
@@ -130,7 +146,7 @@ function zooBlock(){
   return '<h3>Зоология — домашки от преподавателя</h3><p class="muted">Ты проходишь её сама. Задания с рисунками, линии 2, 9, 10, 11, 18, 19 и 20. Порядок: от простейших к млекопитающим.</p><div class="hwl">'+c+'</div>';
 }
 function hwList(){
-  view.innerHTML='<h2>Домашка</h2><p class="muted">Каждый номер проверяется отдельно. В зачёт идёт первая проверка; если ошиблась — подумай и проверь ещё раз. Домашки по пройденным темам — для тренировки, их тоже видно преподавателю.</p>'+groups('hw')+p2Block()+zooBlock()+'<p class="note">'+(SHEET?'Когда все номера проверены, результат сам уходит преподавателю. Можно отправить и часть — кнопкой внизу домашки.':'Ответы проверяются прямо в браузере, результаты сохраняются на этом устройстве. Чтобы преподаватель увидел результат, нажми «Скопировать отчёт» и отправь его.')+'</p>';
+  view.innerHTML='<h2>Домашка</h2><p class="muted">Каждый номер проверяется отдельно. В зачёт идёт первая проверка; если ошиблась — подумай и проверь ещё раз. Домашки по пройденным темам — для тренировки, их тоже видно преподавателю.</p>'+groups('hw')+p2Block()+zooBlock()+botBlock()+'<p class="note">'+(SHEET?'Когда все номера проверены, результат сам уходит преподавателю. Можно отправить и часть — кнопкой внизу домашки.':'Ответы проверяются прямо в браузере, результаты сохраняются на этом устройстве. Чтобы преподаватель увидел результат, нажми «Скопировать отчёт» и отправь его.')+'</p>';
 }
 
 // проверка ответов
@@ -159,14 +175,19 @@ const showA=q=>Array.isArray(q.a)?q.a[0]:q.a;
 
 function hw(id){
   const h=H[id],l=LBY[id];if(!h||!l){location.hash='hw';return}
+  const when=l.d?(isTest(id)?'Пишем на занятии '+fd(l.d)+'.':'После занятия '+fd(l.d)+(due(id)?', сдать до '+fd(due(id)):'')+'.'):'Тренировка по пройденной теме.';
+  hwRun({id,h,m:maxOf(id),nm:isTest(id)?'Контрольная':'ДЗ № '+id,title:l.t,when,th:TH[id]?'#th-'+id:''});
+}
+function hwRun(o){
+  const {id,h,m,nm}=o;
   if(!S.d2)S.d2={};if(!S.chk)S.chk={};
-  const dr=S.d2[id]||(S.d2[id]=[]),ck=S.chk[id]||(S.chk[id]={}),m=maxOf(id),N=h.q.length,nm=isTest(id)?'Контрольная':'ДЗ № '+id;
+  const dr=S.d2[id]||(S.d2[id]=[]),ck=S.chk[id]||(S.chk[id]={}),N=h.q.length;
   const st=()=>{let s=0,k=0;const wrong=[],left=[];h.q.forEach((q,i)=>{const c=ck[i];if(c){k++;s+=c.g;if(c.g<(q.w||1))wrong.push(i+1)}else left.push(i+1)});return {s,k,wrong,left}};
   const cls=(q,i)=>{const c=ck[i];return c?(c.lg===(q.w||1)?' good':' wrong'):''};
   const res=(q,i)=>{const c=ck[i];if(!c)return '';const w=q.w||1;
     if(c.lg===w)return '<span class="v">Верно</span>'+(c.g<w?' <span class="muted">· в зачёт идёт первая проверка: '+c.g+' из '+w+'</span>':'')+'<div>'+q.x+'</div>';
     const p=c.lg>0?'Частично: '+c.lg+' из '+w:'Неверно';
-    if(c.n<2)return '<span class="v">'+p+'</span> · подумай ещё раз'+(TH[id]?', загляни в <a href="#th-'+id+'">теорию</a>':'')+', исправь ответ и снова нажми «Проверить».';
+    if(c.n<2)return '<span class="v">'+p+'</span> · подумай ещё раз'+(o.th?', загляни в <a href="'+o.th+'">теорию</a>':'')+', исправь ответ и снова нажми «Проверить».';
     return '<span class="v">'+p+'</span> · правильный ответ: <b>'+esc(showA(q))+'</b><div>'+q.x+'</div>'};
   const qs=h.q.map((q,i)=>{
     let body='<p>'+q.q+'</p>';
@@ -174,7 +195,7 @@ function hw(id){
     else if(q.m)body+='<div class="mt"><ol class="lt">'+q.m.map((x,j)=>'<li>'+'АБВГДЕЖ'[j]+') '+x+'</li>').join('')+'</ol><ol>'+q.o.map(x=>'<li>'+x+'</li>').join('')+'</ol></div>';
     else if(q.o)body+='<ol>'+q.o.map(x=>'<li>'+x+'</li>').join('')+'</ol>';
     const im=q.k==='num'?'decimal':(q.k==='word'?'text':'numeric');
-    return '<div class="q'+cls(q,i)+'" id="q'+i+'"><div class="qn">'+(i+1)+(q.ln?' · задание '+q.ln+' ЕГЭ':'')+(q.nf?' · Неофэмили':'')+((q.w||1)>1?' · '+q.w+' балла':'')+'</div>'+body+'<div class="ans"><label for="a'+i+'">Ответ</label><input id="a'+i+'" data-i="'+i+'" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" inputmode="'+im+'" value="'+esc(dr[i]||'')+'" placeholder="'+hint(q)+'"><button class="btn" type="button" data-c="'+i+'">Проверить</button></div><div class="res" id="r'+i+'">'+res(q,i)+'</div></div>';
+    return (q.g?'<h3 class="qg">'+q.g+'</h3>':'')+'<div class="q'+cls(q,i)+'" id="q'+i+'"><div class="qn">'+(i+1)+(q.ln?' · задание '+q.ln+' ЕГЭ':'')+(q.nf?' · Неофэмили':'')+((q.w||1)>1?' · '+q.w+' балла':'')+'</div>'+body+'<div class="ans"><label for="a'+i+'">Ответ</label><input id="a'+i+'" data-i="'+i+'" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" inputmode="'+im+'" value="'+esc(dr[i]||'')+'" placeholder="'+hint(q)+'"><button class="btn" type="button" data-c="'+i+'">Проверить</button></div><div class="res" id="r'+i+'">'+res(q,i)+'</div></div>';
   }).join('');
   const sum=()=>{const t=st(),r=S.hw[id];let x='<span class="big">'+t.s+' / '+m+'</span><span>проверено '+t.k+' из '+N+'</span>';
     if(SHEET){if(t.k===N)x+='<span id="snd">'+(S.q.length?'Отправляю результат преподавателю…':'Всё решено — результат у преподавателя.')+'</span>';
@@ -184,10 +205,9 @@ function hw(id){
     const n=((r.last&&r.last.n)||0)+1;
     if(fin&&!r.v2){r.first={s:t.s,m,at,wrong:t.wrong};r.v2=1}
     r.last={s:t.s,m,at,wrong:t.wrong,n};if(!fin)r.part=t.k;
-    S.q.push({hw:nm,title:l.t,attempt:fin?'все номера':'частично: '+t.k+' из '+N,score:t.s,max:m,pct:Math.round(t.s/m*100),wrong:(t.wrong.join(', ')||'нет')+(t.left.length?' · не решены: '+t.left.join(', '):''),answers:h.q.map((q,i)=>(i+1)+') '+(ck[i]?ck[i].a:'—')).join('  '),device:now.toLocaleString('ru-RU')});
+    S.q.push({hw:nm,title:o.title,attempt:fin?'все номера':'частично: '+t.k+' из '+N,score:t.s,max:m,pct:Math.round(t.s/m*100),wrong:(t.wrong.join(', ')||'нет')+(t.left.length?' · не решены: '+t.left.join(', '):''),answers:h.q.map((q,i)=>(i+1)+') '+(ck[i]?ck[i].a:'—')).join('  '),device:now.toLocaleString('ru-RU')});
     save();sendQ()};
-  const when=l.d?(isTest(id)?'Пишем на занятии '+fd(l.d)+'.':'После занятия '+fd(l.d)+(due(id)?', сдать до '+fd(due(id)):'')+'.'):'Тренировка по пройденной теме.';
-  view.innerHTML='<div class="btns" style="margin-bottom:10px"><a class="btn ghost" href="#hw">← Все домашки</a>'+(TH[id]?'<a class="btn ghost" href="#th-'+id+'">Теория</a>':'')+'</div><h2>'+nm+': '+l.t+'</h2><p class="muted">'+when+' Каждый номер проверяй отдельно: кнопка «Проверить» или Enter. В зачёт идёт первая проверка. Ответ — цифры без пробелов, число или слово. Максимум '+m+' б.</p>'+(h.q.some(q=>q.nf)?'<p class="note">Задания с пометкой «Неофэмили» открываются на neofamily.ru: прочитай условие там, реши и впиши ответ здесь. Кнопку «Решение» на Неофэмили не нажимай до того, как проверишь ответ здесь.</p>':'')+
+  view.innerHTML='<div class="btns" style="margin-bottom:10px"><a class="btn ghost" href="#hw">← Все домашки</a>'+(o.th?'<a class="btn ghost" href="'+o.th+'">Теория</a>':'')+'</div><h2>'+nm+': '+o.title+'</h2><p class="muted">'+o.when+' Каждый номер проверяй отдельно: кнопка «Проверить» или Enter. В зачёт идёт первая проверка. Ответ — цифры без пробелов, число или слово. Максимум '+m+' б.</p>'+(h.q.some(q=>q.nf)?'<p class="note">Задания с пометкой «Неофэмили» открываются на neofamily.ru: прочитай условие там, реши и впиши ответ здесь. Кнопку «Решение» на Неофэмили не нажимай до того, как проверишь ответ здесь.</p>':'')+
     '<div class="score" id="sum">'+sum()+'</div><div id="f">'+qs+'<div class="btns">'+(SHEET?'<button class="btn ghost" type="button" id="part">Отправить преподавателю, что уже решено</button>':'')+'<button class="btn ghost" type="button" id="cp">Скопировать отчёт</button></div><div id="cpo"></div></div>';
   const f=document.getElementById('f'),pb=document.getElementById('part');
   const upd=()=>{const t=st(),r=S.hw[id];if(pb)pb.style.display=t.k>0&&t.k<N&&!(r&&r.part===t.k)?'':'none';document.getElementById('sum').innerHTML=sum()};
@@ -203,7 +223,7 @@ function hw(id){
   if(pb)pb.addEventListener('click',()=>{send(false);upd()});
   document.getElementById('cp').addEventListener('click',async()=>{const t=st(),o=document.getElementById('cpo');
     if(!t.k){o.innerHTML='<p class="muted" style="margin-top:10px">Сначала проверь хотя бы один номер.</p>';return}
-    const tx='Биология ЕГЭ · '+nm+' «'+l.t+'»\nПроверено '+t.k+' из '+N+', баллы с первой проверки: '+t.s+' из '+m+(t.wrong.length?'\nОшибки в номерах: '+t.wrong.join(', '):'\nБез ошибок')+(t.left.length?'\nНе решены: '+t.left.join(', '):'');
+    const tx='Биология ЕГЭ · '+nm+' «'+o.title+'»\nПроверено '+t.k+' из '+N+', баллы с первой проверки: '+t.s+' из '+m+(t.wrong.length?'\nОшибки в номерах: '+t.wrong.join(', '):'\nБез ошибок')+(t.left.length?'\nНе решены: '+t.left.join(', '):'');
     try{await navigator.clipboard.writeText(tx);o.innerHTML='<p class="muted" style="margin-top:10px">Отчёт скопирован — отправь его преподавателю.</p>'}catch(e){o.innerHTML='<textarea readonly aria-label="Текст отчёта">'+esc(tx)+'</textarea>';o.querySelector('textarea').select()}});
   upd();
 }
@@ -219,7 +239,7 @@ function exam(){
 function theory(n){
   const t=TH[n],l=LBY[n];if(!t||!l){location.hash='theory';return}
   view.innerHTML='<div class="th"><div class="btns" style="margin-bottom:10px"><a class="btn ghost" href="#theory">← Вся теория</a></div><div class="muted">Занятие '+n+' · '+(l.d?fd(l.d):'пройдено, повторение')+(l.e.length?' · задания ЕГЭ: '+l.e.join(', '):'')+'</div><h2 style="margin-top:6px">'+l.t+'</h2>'+
-  t.map(b=>b.r?'<div class="rem"><h3>Запомни</h3><ul>'+b.r.map(x=>'<li>'+x+'</li>').join('')+'</ul></div>':'<section><h3>'+b.h+'</h3>'+(b.f?'<figure>'+b.f+(b.c?'<figcaption>'+b.c+'</figcaption>':'')+'</figure>':'')+b.p.map(x=>'<p>'+x+'</p>').join('')+(b.ex?'<div class="ex"><b>Пример.</b> '+b.ex+'</div>':'')+'</section>').join('')+
+  thBlocks(t)+
   (H[n]?'<div class="btns" style="margin-top:20px"><a class="btn" href="#hw-'+n+'">Теперь домашка № '+n+'</a></div>':'')+'</div>';
 }
 
@@ -262,9 +282,9 @@ function p2(key){
   upd();
 }
 function route(){
-  const h=location.hash.slice(1)||'plan';const v=(h.startsWith('hw-')||h.startsWith('p2-'))?'hw':(h.startsWith('th-')?'theory':h);
+  const h=location.hash.slice(1)||'plan';const v=(h.startsWith('hw-')||h.startsWith('p2-')||h.startsWith('bot-'))?'hw':((h.startsWith('th-')||h.startsWith('bt-'))?'theory':h);
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
-  if(h.startsWith('hw-'))hw(+h.slice(3));else if(h.startsWith('p2-'))p2(h.slice(3));else if(h.startsWith('th-'))theory(+h.slice(3));else if(h==='course')course();else if(h==='theory')theoryList();else if(h==='hw')hwList();else if(h==='exam')exam();else plan();
+  if(h.startsWith('hw-'))hw(+h.slice(3));else if(h.startsWith('p2-'))p2(h.slice(3));else if(h.startsWith('bot-'))bot(h.slice(4));else if(h.startsWith('bt-'))botTh(h.slice(3));else if(h.startsWith('th-'))theory(+h.slice(3));else if(h==='course')course();else if(h==='theory')theoryList();else if(h==='hw')hwList();else if(h==='exam')exam();else plan();
   header();
 }
 window.addEventListener('hashchange',()=>{route();window.scrollTo({top:0})});
