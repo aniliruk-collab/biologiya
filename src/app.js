@@ -130,7 +130,7 @@ function zooBlock(){
   return '<h3>Зоология — домашки от преподавателя</h3><p class="muted">Ты проходишь её сама. Задания с рисунками, линии 2, 9, 10, 11, 18, 19 и 20. Порядок: от простейших к млекопитающим.</p><div class="hwl">'+c+'</div>';
 }
 function hwList(){
-  view.innerHTML='<h2>Домашка</h2><p class="muted">Каждый номер проверяется отдельно. В зачёт идёт первая проверка; если ошиблась — подумай и проверь ещё раз. Домашки по пройденным темам — для тренировки, их тоже видно преподавателю.</p>'+groups('hw')+zooBlock()+'<p class="note">'+(SHEET?'Когда все номера проверены, результат сам уходит преподавателю. Можно отправить и часть — кнопкой внизу домашки.':'Ответы проверяются прямо в браузере, результаты сохраняются на этом устройстве. Чтобы преподаватель увидел результат, нажми «Скопировать отчёт» и отправь его.')+'</p>';
+  view.innerHTML='<h2>Домашка</h2><p class="muted">Каждый номер проверяется отдельно. В зачёт идёт первая проверка; если ошиблась — подумай и проверь ещё раз. Домашки по пройденным темам — для тренировки, их тоже видно преподавателю.</p>'+groups('hw')+p2Block()+zooBlock()+'<p class="note">'+(SHEET?'Когда все номера проверены, результат сам уходит преподавателю. Можно отправить и часть — кнопкой внизу домашки.':'Ответы проверяются прямо в браузере, результаты сохраняются на этом устройстве. Чтобы преподаватель увидел результат, нажми «Скопировать отчёт» и отправь его.')+'</p>';
 }
 
 // проверка ответов
@@ -223,10 +223,48 @@ function theory(n){
   (H[n]?'<div class="btns" style="margin-top:20px"><a class="btn" href="#hw-'+n+'">Теперь домашка № '+n+'</a></div>':'')+'</div>';
 }
 
+
+// практика второй части: ответ пишется своими словами, ключ открывается только после ответа
+const p2pts=(q,ks)=>{const k=(ks||[]).filter(Boolean).length;return Math.round(q.w*k/q.k.length)};
+function p2st(key){const P=P2[key],st=(S.p2=S.p2||{})[key]||{};let s=0,m=0,k=0;P.q.forEach((q,i)=>{m+=q.w;const r=st[i];if(r&&r.d){k++;s+=p2pts(q,r.k)}});return{s,m,k,N:P.q.length}}
+function p2Block(){
+  return '<h3>Вторая часть</h3><p class="muted">Развёрнутые ответы. Пишешь ответ сама, потом сверяешь с ключом. Окончательно оценивает преподаватель.</p><div class="hwl">'+Object.keys(P2).map(key=>{const P=P2[key],t=p2st(key);
+    return '<a class="hwc" href="#p2-'+key+'"><div class="r"><span><i class="sw" style="background:var(--g)"></i>Часть 2</span><span class="sc">'+t.N+' '+plural(t.N,'задание','задания','заданий')+'</span></div><div class="t">'+P.t.replace('Вторая часть: ','')+'</div><div class="r"><span>'+(t.k?'решено '+t.k+' из '+t.N:'не начато')+'</span><span>'+(t.k?t.s+' б.':'')+'</span></div></a>'}).join('')+'</div>';
+}
+function p2(key){
+  const P=P2[key];if(!P){hwList();return}
+  S.p2=S.p2||{};const st=S.p2[key]||(S.p2[key]={});
+  const item=i=>{const q=P.q[i],r=st[i]||{};
+    let h='<div class="qn">'+(i+1)+' · задание '+q.ln+' ЕГЭ · до '+q.w+' '+plural(q.w,'балла','баллов','баллов')+'</div><p>'+q.d+'</p><p><a class="nf" href="https://neofamily.ru/biologiya/task-bank/'+q.nf+'" target="_blank" rel="noopener">Открыть задание № '+q.nf+' на Неофэмили ↗</a></p>';
+    if(!r.d)return h+'<label for="t'+i+'" class="muted">Твой ответ</label><textarea id="t'+i+'" data-i="'+i+'" class="p2a" placeholder="Пиши полными предложениями, по пунктам.">'+esc(r.a||'')+'</textarea><div class="btns" style="margin-top:8px"><button class="btn" type="button" data-c="'+i+'">Сверить с ключом</button></div><div class="res" id="r'+i+'"></div>';
+    const p=p2pts(q,r.k);
+    return h+'<div class="p2done"><b>Твой ответ:</b><div>'+esc(r.a).replace(/\n/g,'<br>')+'</div></div><p class="muted">Элементы правильного ответа. Отметь те, что есть у тебя по смыслу, даже другими словами:</p>'+q.k.map((x,j)=>'<label class="ck"><input type="checkbox" data-i="'+i+'" data-j="'+j+'"'+(r.k&&r.k[j]?' checked':'')+'><span>'+x+'</span></label>').join('')+'<p class="res"><span class="v">Примерно '+p+' из '+q.w+'</span> · точную оценку поставит преподаватель.</p>'};
+  const sum=()=>{const t=p2st(key);let x='<span class="big">'+t.s+' / '+t.m+'</span><span>сверено '+t.k+' из '+t.N+'</span>';
+    if(SHEET&&t.k)x+='<span id="snd">'+(S.q.length?'Отправляю…':(st._all?'Все ответы у преподавателя.':(st._part===t.k?'Решённое отправлено преподавателю.':'')))+'</span>';return x};
+  const send=fin=>{const t=p2st(key),now=new Date();
+    S.q.push({hw:'Часть 2',title:P.t,attempt:fin?'все задания':'частично: '+t.k+' из '+t.N,score:t.s,max:t.m,pct:Math.round(t.s/t.m*100),wrong:'самооценка по ключу',answers:P.q.map((q,i)=>{const r=st[i];return (i+1)+') №'+q.nf+': '+(r&&r.d?r.a.replace(/\s+/g,' ')+' [отмечено '+(r.k||[]).filter(Boolean).length+' из '+q.k.length+']':'—')}).join('  |  '),device:now.toLocaleString('ru-RU')});
+    if(fin)st._all=1;else st._part=t.k;save();sendQ()};
+  view.innerHTML='<div class="btns" style="margin-bottom:10px"><a class="btn ghost" href="#hw">← Все домашки</a></div><h2>'+P.t+'</h2><p class="muted">'+P.s+' Открой условие на Неофэмили, напиши ответ здесь и нажми «Сверить с ключом». Ключ откроется только после ответа, исправить ответ потом нельзя.</p><div class="score" id="sum">'+sum()+'</div><div id="f">'+P.q.map((q,i)=>'<div class="q" id="q'+i+'">'+item(i)+'</div>').join('')+'<div class="btns">'+(SHEET?'<button class="btn ghost" type="button" id="part">Отправить преподавателю, что уже решено</button>':'')+'<button class="btn ghost" type="button" id="cp">Скопировать отчёт</button></div><div id="cpo"></div></div>';
+  const f=document.getElementById('f'),pb=document.getElementById('part');
+  const upd=()=>{const t=p2st(key);if(pb)pb.style.display=t.k>0&&t.k<t.N&&st._part!==t.k&&!st._all?'':'none';document.getElementById('sum').innerHTML=sum()};
+  f.addEventListener('input',e=>{const i=e.target.dataset.i;if(e.target.tagName!=='TEXTAREA'||i===undefined)return;(st[i]=st[i]||{}).a=e.target.value;save()});
+  f.addEventListener('change',e=>{const el=e.target;if(el.type!=='checkbox')return;const r=st[el.dataset.i];(r.k=r.k||[])[+el.dataset.j]=el.checked;save();
+    const q=P.q[+el.dataset.i];el.closest('.q').querySelector('.res .v').textContent='Примерно '+p2pts(q,r.k)+' из '+q.w;upd()});
+  f.addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;const i=+b.dataset.c,ta=document.getElementById('t'+i),v=ta.value.trim();
+    if(v.replace(/\s/g,'').length<40){document.getElementById('r'+i).innerHTML='<span class="muted">Сначала напиши ответ: хотя бы несколько предложений.</span>';ta.focus();return}
+    st[i]={a:v,d:1,k:[]};save();document.getElementById('q'+i).innerHTML=item(i);
+    if(p2st(key).k===P.q.length&&!st._all)send(true);upd();header()});
+  if(pb)pb.addEventListener('click',()=>{send(false);upd()});
+  document.getElementById('cp').addEventListener('click',async()=>{const t=p2st(key),o=document.getElementById('cpo');
+    if(!t.k){o.innerHTML='<p class="muted" style="margin-top:10px">Сначала реши хотя бы одно задание.</p>';return}
+    const tx='Биология ЕГЭ · '+P.t+'\nСверено '+t.k+' из '+t.N+', самооценка '+t.s+' из '+t.m+'\n\n'+P.q.map((q,i)=>{const r=st[i];return (i+1)+') задание '+q.ln+', №'+q.nf+': '+(r&&r.d?r.a:'не решено')}).join('\n\n');
+    try{await navigator.clipboard.writeText(tx);o.innerHTML='<p class="muted" style="margin-top:10px">Отчёт скопирован — отправь его преподавателю.</p>'}catch(e){o.innerHTML='<textarea readonly aria-label="Текст отчёта">'+esc(tx)+'</textarea>';o.querySelector('textarea').select()}});
+  upd();
+}
 function route(){
-  const h=location.hash.slice(1)||'plan';const v=h.startsWith('hw-')?'hw':(h.startsWith('th-')?'theory':h);
+  const h=location.hash.slice(1)||'plan';const v=(h.startsWith('hw-')||h.startsWith('p2-'))?'hw':(h.startsWith('th-')?'theory':h);
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
-  if(h.startsWith('hw-'))hw(+h.slice(3));else if(h.startsWith('th-'))theory(+h.slice(3));else if(h==='course')course();else if(h==='theory')theoryList();else if(h==='hw')hwList();else if(h==='exam')exam();else plan();
+  if(h.startsWith('hw-'))hw(+h.slice(3));else if(h.startsWith('p2-'))p2(h.slice(3));else if(h.startsWith('th-'))theory(+h.slice(3));else if(h==='course')course();else if(h==='theory')theoryList();else if(h==='hw')hwList();else if(h==='exam')exam();else plan();
   header();
 }
 window.addEventListener('hashchange',()=>{route();window.scrollTo({top:0})});
